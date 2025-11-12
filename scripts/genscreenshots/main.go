@@ -25,10 +25,7 @@ func main() {
 	flag.Parse()
 
 	var stacks = []Stack{
-		{Name: "go"},
-		{Name: "go:tailwind", RunNPM: true},
-		{Name: "react", RunNPM: true, HasVite: true},
-		{Name: "react:tailwind", RunNPM: true, HasVite: true},
+		{Name: "inertia:react", RunNPM: true, HasVite: true},
 		{Name: "none"},
 	}
 

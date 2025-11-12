@@ -57,7 +57,6 @@ func runTask(s *ScreenGrabber) error {
 			codemod.RunCmd(copperBin, "scaffold:pkg", "rockets"),
 			codemod.RunCmd(copperBin, "scaffold:queries", "rockets"),
 			codemod.RunCmd(copperBin, "scaffold:router", "rockets"),
-			codemod.RunCmd(copperBin, "scaffold:route", "-handler", "HandleListRockets", "-path", "/rockets", "rockets"),
 		).
 		OpenFile("./migrations/0001_initial.sql").
 		Apply(
@@ -90,10 +89,16 @@ func (q *Queries) ListRockets(ctx context.Context) ([]Rocket, error) {
 		).
 		CloseAndOpen("./pkg/rockets/router.go").
 		Apply(
-			codemod.InsertLineAfter("type NewRouterParams struct {", "Queries *Queries"),
-			codemod.InsertLineAfter("return &Router{", "queries: p.Queries,"),
-			codemod.InsertLineAfter("type Router struct {", "queries *Queries"),
-			codemod.InsertLineAfter("HandleListRockets(w http.ResponseWriter, r *http.Request) {", `
+			codemod.AddGoImports([]string{"net/http"}),
+			codemod.InsertLineAfter("type NewRouterParams struct {", "Queries *Queries\nRW *chttp.ReaderWriter"),
+			codemod.InsertLineAfter("return &Router{", "queries: p.Queries,\nrw: p.RW,"),
+			codemod.InsertLineAfter("type Router struct {", "queries *Queries\nrw *chttp.ReaderWriter"),
+			codemod.ReplaceRegex(`return \[\]chttp\.Route\{\}`, `return []chttp.Route{
+		{Method: http.MethodGet, Path: "/rockets", Handler: ro.HandleListRockets},
+	}`),
+			codemod.AppendText(`
+
+func (ro *Router) HandleListRockets(w http.ResponseWriter, r *http.Request) {
 	rockets, err := ro.queries.ListRockets(r.Context())
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -103,6 +108,7 @@ func (q *Queries) ListRockets(ctx context.Context) ([]Rocket, error) {
 	ro.rw.WriteJSON(w, chttp.WriteJSONParams{
 		Data: rockets,
 	})
+}
 `),
 		).
 		CloseAndDone()
