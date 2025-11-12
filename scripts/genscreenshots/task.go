@@ -8,13 +8,11 @@ import (
 	"time"
 
 	"github.com/gocopper/cli/pkg/codemod"
-	"github.com/gocopper/cli/pkg/pkgmgr"
 	"github.com/gocopper/copper/cerrors"
 )
 
 type Stack struct {
 	Name    string
-	RunNPM  bool
 	HasVite bool
 }
 
@@ -90,11 +88,11 @@ func (q *Queries) ListRockets(ctx context.Context) ([]Rocket, error) {
 		CloseAndOpen("./pkg/rockets/router.go").
 		Apply(
 			codemod.AddGoImports([]string{"net/http"}),
-			codemod.InsertLineAfter("type NewRouterParams struct {", "Queries *Queries\nRW *chttp.ReaderWriter"),
+			codemod.InsertLineAfter("type NewRouterParams struct {", "Queries *Queries\nRW *chttp.JSONReaderWriter"),
 			codemod.InsertLineAfter("return &Router{", "queries: p.Queries,\nrw: p.RW,"),
-			codemod.InsertLineAfter("type Router struct {", "queries *Queries\nrw *chttp.ReaderWriter"),
+			codemod.InsertLineAfter("type Router struct {", "queries *Queries\nrw *chttp.JSONReaderWriter"),
 			codemod.ReplaceRegex(`return \[\]chttp\.Route\{\}`, `return []chttp.Route{
-		{Method: http.MethodGet, Path: "/rockets", Handler: ro.HandleListRockets},
+		{Methods: []string{http.MethodGet}, Path: "/rockets", Handler: ro.HandleListRockets},
 	}`),
 			codemod.AppendText(`
 
@@ -140,17 +138,6 @@ func (ro *Router) HandleListRockets(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	defer func() { _ = killCmd(cmd) }()
-
-	if s.Stack.RunNPM {
-		packageManager := pkgmgr.GetPreferred(path.Join(projectDir, "web"))
-		npmCmd, err := startCmd(path.Join(projectDir, "web"), packageManager, "run", "dev")
-		if err != nil {
-			return cerrors.New(err, "failed to run "+packageManager, map[string]interface{}{
-				"dir": projectDir,
-			})
-		}
-		defer func() { _ = killCmd(npmCmd) }()
-	}
 
 	time.Sleep(15 * time.Second)
 

@@ -25,7 +25,7 @@ func main() {
 	flag.Parse()
 
 	var stacks = []Stack{
-		{Name: "inertia:react", RunNPM: true, HasVite: true},
+		{Name: "inertia:react", HasVite: true},
 		{Name: "none"},
 	}
 
