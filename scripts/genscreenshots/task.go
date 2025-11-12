@@ -49,7 +49,7 @@ func runTask(s *ScreenGrabber) error {
 		OpenDir(s.CLIPkgPath).
 		Apply(codemod.RunCmd("go", "build", "-o", copperBin, ".")).
 		CdAbs(wd).
-		Apply(codemod.RunCmd(copperBin, "create", "-frontend", s.Stack.Name, "github.com/gocopper/starship")).
+		Apply(codemod.RunCmd(copperBin, "create", "-frontend", s.Stack.Name, "-storage", "sqlite3", "github.com/gocopper/starship")).
 		CdAbs(projectDir).
 		Apply(
 			codemod.RunCmd(copperBin, "scaffold:pkg", "rockets"),

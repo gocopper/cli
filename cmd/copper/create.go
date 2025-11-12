@@ -50,7 +50,7 @@ func (c *CreateCmd) Usage() string {
 
 func (c *CreateCmd) SetFlags(f *flag.FlagSet) {
 	f.StringVar(&c.frontend, "frontend", "inertia:react", "inertia:react, none")
-	f.StringVar(&c.storage, "storage", "sqlite3", "sqlite3, postgres, mysql, none")
+	f.StringVar(&c.storage, "storage", "postgres", "sqlite3, postgres, mysql, none")
 }
 
 func (c *CreateCmd) Execute(ctx context.Context, f *flag.FlagSet, _ ...interface{}) subcommands.ExitStatus {
