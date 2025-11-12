@@ -133,7 +133,7 @@ func (ro *Router) HandleListRockets(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	cmd, err := startCmd(projectDir, "copper", "run")
+	cmd, err := startCmd(projectDir, copperBin, "run")
 	if err != nil {
 		return cerrors.New(err, "failed to run copper project", map[string]interface{}{
 			"dir": projectDir,
