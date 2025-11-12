@@ -113,7 +113,15 @@ func replaceTextInFile(path, old, new string) error {
 }
 
 func saveScreenshot(url, out string) error {
-	allocCtx, cancel := chromedp.NewExecAllocator(context.Background(), chromedp.DefaultExecAllocatorOptions[:]...)
+	opts := chromedp.DefaultExecAllocatorOptions[:]
+
+	// Use Brave if installed, otherwise fall back to default Chrome
+	bravePath := "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
+	if _, err := os.Stat(bravePath); err == nil {
+		opts = append(opts, chromedp.ExecPath(bravePath))
+	}
+
+	allocCtx, cancel := chromedp.NewExecAllocator(context.Background(), opts...)
 	defer cancel()
 
 	ctx, cancel := chromedp.NewContext(allocCtx)
