@@ -17,7 +17,8 @@ func NewMigrateCmd(term *term.Terminal) *MigrateCmd {
 }
 
 type MigrateCmd struct {
-	term *term.Terminal
+	term      *term.Terminal
+	direction string
 }
 
 func (c *MigrateCmd) Name() string {
@@ -33,10 +34,17 @@ func (c *MigrateCmd) Usage() string {
 `
 }
 
-func (c *MigrateCmd) SetFlags(f *flag.FlagSet) {}
+func (c *MigrateCmd) SetFlags(f *flag.FlagSet) {
+	f.StringVar(&c.direction, "direction", "up", "Migration direction: up or down")
+}
 
 func (c *MigrateCmd) Execute(ctx context.Context, f *flag.FlagSet, _ ...interface{}) subcommands.ExitStatus {
 	c.term.InProgressTask("Migrate Project")
+
+	if c.direction != "up" && c.direction != "down" {
+		c.term.TaskFailed(errors.New("direction must be 'up' or 'down'"))
+		return subcommands.ExitFailure
+	}
 
 	if !mk.ProjectHasMigrate(".") {
 		c.term.TaskFailed(errors.New("project has no migrations"))
@@ -52,7 +60,7 @@ func (c *MigrateCmd) Execute(ctx context.Context, f *flag.FlagSet, _ ...interfac
 	c.term.TaskSucceeded()
 
 	c.term.Section("Run Database Migrations")
-	err = mk.NewRunner(".", "./build/migrate.out").Run(ctx)
+	err = mk.NewRunner(".", "./build/migrate.out", "-set", "csql.migrations.direction=\""+c.direction+"\"").Run(ctx)
 	if err != nil {
 		c.term.Error("Failed to run database migrations", err)
 		return subcommands.ExitFailure
