@@ -141,11 +141,5 @@ func (c *CreateCmd) Execute(ctx context.Context, f *flag.FlagSet, _ ...interface
 	c.term.Section("Run App Server")
 	c.term.Box(fmt.Sprintf(`$ cd %s && copper run -watch`, wd))
 
-	if c.frontend == "inertia:react" {
-		packageManager := mk.GetPreferredPackageManager(path.Join(wd, "web"))
-		c.term.Section("Run Vite Server")
-		c.term.Box(fmt.Sprintf(`$ cd %s/web && %s run dev`, wd, packageManager))
-	}
-
 	return subcommands.ExitSuccess
 }
