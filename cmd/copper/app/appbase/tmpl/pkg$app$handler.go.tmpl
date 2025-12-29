@@ -18,6 +18,7 @@ type NewHTTPHandlerParams struct {
 func NewHTTPHandler(p NewHTTPHandlerParams) http.Handler {
 	return chttp.NewHandler(chttp.NewHandlerParams{
 		GlobalMiddlewares: []chttp.Middleware{
+			chttp.SetRequestIDInCtxMiddleware(),
 			p.RequestLoggerMW,
 		},
 
