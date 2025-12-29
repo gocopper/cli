@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"strings"
 
 	"github.com/gocopper/cli/pkg/mk"
 	"github.com/gocopper/cli/pkg/term"
@@ -18,7 +19,7 @@ func NewBuildCmd(term *term.Terminal) *BuildCmd {
 type BuildCmd struct {
 	term *term.Terminal
 
-	migrate bool
+	only string
 }
 
 func (c *BuildCmd) Name() string {
@@ -30,25 +31,26 @@ func (c *BuildCmd) Synopsis() string {
 }
 
 func (c *BuildCmd) Usage() string {
-	if mk.ProjectHasMigrate(".") {
-		return `copper build [-migrate]
-`
-	}
+	return `copper build [--only=<targets>]
 
-	return `copper build
+Builds all binaries under cmd/ by default.
+Use --only to build specific targets: copper build --only=app,migrate
 `
 }
 
 func (c *BuildCmd) SetFlags(f *flag.FlagSet) {
-	if mk.ProjectHasMigrate(".") {
-		f.BoolVar(&c.migrate, "migrate", true, "Build the migrate binary")
-	}
+	f.StringVar(&c.only, "only", "", "Comma-separated list of targets to build (e.g., app,migrate)")
 }
 
 func (c *BuildCmd) Execute(ctx context.Context, f *flag.FlagSet, _ ...interface{}) subcommands.ExitStatus {
 	c.term.InProgressTask("Build Project")
 
-	err := mk.NewBuilder(".", c.migrate).Build(ctx)
+	var only []string
+	if c.only != "" {
+		only = strings.Split(c.only, ",")
+	}
+
+	built, err := mk.NewBuilder(".", only).Build(ctx)
 	if err != nil {
 		c.term.TaskFailed(err)
 		return subcommands.ExitFailure
@@ -56,13 +58,10 @@ func (c *BuildCmd) Execute(ctx context.Context, f *flag.FlagSet, _ ...interface{
 
 	c.term.TaskSucceeded()
 
-	if c.migrate {
-		c.term.Section("Run Database Migrations")
-		c.term.Box("./build/migrate.out")
+	for _, target := range built {
+		c.term.Section("Run " + target)
+		c.term.Box("./build/" + target + ".out")
 	}
-
-	c.term.Section("Run App")
-	c.term.Box("./build/app.out")
 
 	return subcommands.ExitSuccess
 }

@@ -19,6 +19,29 @@ func ProjectHasMigrate(projectPath string) bool {
 	return err == nil
 }
 
+// DiscoverCmdTargets returns all directories under cmd/ that contain a main.go file
+func DiscoverCmdTargets(projectPath string) ([]string, error) {
+	cmdDir := path.Join(projectPath, "cmd")
+	entries, err := os.ReadDir(cmdDir)
+	if err != nil {
+		return nil, cerrors.New(err, "failed to read cmd directory", nil)
+	}
+
+	var targets []string
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+
+		mainFile := path.Join(cmdDir, entry.Name(), "main.go")
+		if _, err := os.Stat(mainFile); err == nil {
+			targets = append(targets, entry.Name())
+		}
+	}
+
+	return targets, nil
+}
+
 func ProjectHasWeb(projectPath string) bool {
 	_, err := os.Stat(path.Join(projectPath, "web", "package.json"))
 

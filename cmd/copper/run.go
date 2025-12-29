@@ -29,8 +29,10 @@ func NewRunCmd(term *term.Terminal) *RunCmd {
 type RunCmd struct {
 	term *term.Terminal
 
+	target  string
 	migrate bool
-	npm     bool
+	web     bool
+	webSet  bool // tracks if -web was explicitly set
 	watch   bool
 
 	isFirstRun     bool
@@ -53,12 +55,13 @@ func (c *RunCmd) Synopsis() string {
 }
 
 func (c *RunCmd) Usage() string {
-	if mk.ProjectHasMigrate(".") {
-		return `copper run [-migrate] [-watch]
-`
-	}
+	return `copper run [target] [-migrate] [-web] [-watch]
 
-	return `copper run [-watch]
+Runs the specified target (defaults to "app").
+Examples:
+  copper run              # runs app with migrations and web
+  copper run jobs         # runs jobs target (no web by default)
+  copper run app -web=false  # runs app without web frontend
 `
 }
 
@@ -68,7 +71,11 @@ func (c *RunCmd) SetFlags(f *flag.FlagSet) {
 	}
 
 	if mk.ProjectHasWeb(".") {
-		f.BoolVar(&c.npm, "npm", true, "Run 'npm run dev'")
+		f.BoolFunc("web", "Run web frontend (default: true for 'app' target, false otherwise)", func(s string) error {
+			c.webSet = true
+			c.web = s == "true" || s == ""
+			return nil
+		})
 	}
 
 	f.BoolVar(&c.watch, "watch", false, "Automatically restart project on source changes")
@@ -148,6 +155,17 @@ func (c *RunCmd) setupSignalHandling(ctx context.Context) context.Context {
 }
 
 func (c *RunCmd) Execute(ctx context.Context, f *flag.FlagSet, _ ...interface{}) subcommands.ExitStatus {
+	// Parse target from positional args (default: "app")
+	c.target = "app"
+	if f.NArg() > 0 {
+		c.target = f.Arg(0)
+	}
+
+	// Set default for -web based on target (true for "app", false otherwise)
+	if !c.webSet {
+		c.web = c.target == "app"
+	}
+
 	ctx = c.setupSignalHandling(ctx)
 	defer c.killAllProcesses()
 
@@ -206,7 +224,7 @@ func (c *RunCmd) Execute(ctx context.Context, f *flag.FlagSet, _ ...interface{})
 					c.term.Text("\n------------------------------------------------------------------------")
 					notifier.Notify(notifier.NotifyParams{
 						Title:   "File Changed",
-						Message: "Restarting server..",
+						Message: "Restarting " + c.target + "..",
 					})
 				}
 
@@ -270,14 +288,19 @@ func (c *RunCmd) execute(ctx context.Context) subcommands.ExitStatus {
 	c.term.InProgressTask("Build Project")
 
 	migrate := c.migrate && c.isFirstRun
-	npm := c.npm && c.isFirstRun
+	web := c.web && c.isFirstRun
 	notify := !c.isFirstRun
 
 	c.isFirstRunOnce.Do(func() {
 		c.isFirstRun = false
 	})
 
-	err := mk.NewBuilder(".", migrate).Build(ctx)
+	// Build target (+ migrate on first run if enabled)
+	only := []string{c.target}
+	if migrate {
+		only = append(only, "migrate")
+	}
+	_, err := mk.NewBuilder(".", only).Build(ctx)
 	if err != nil {
 		notifier.Notify(notifier.NotifyParams{
 			Title:   "Build Failed",
@@ -298,7 +321,7 @@ func (c *RunCmd) execute(ctx context.Context) subcommands.ExitStatus {
 		}
 	}
 
-	if npm {
+	if web {
 		packageManager := mk.GetPreferredPackageManager("./web")
 		c.term.Section(packageManager + " run dev")
 		runner := mk.NewBackgroundRunner(c.term, "./web", packageManager, "run", "dev")
@@ -313,16 +336,16 @@ func (c *RunCmd) execute(ctx context.Context) subcommands.ExitStatus {
 	if notify {
 		notifier.Notify(notifier.NotifyParams{
 			Title:       "Build Succeeded",
-			Message:     "Server started",
+			Message:     c.target + " started",
 			RemoveAfter: 3 * time.Second,
 		})
 	}
 
-	c.term.Section("App Logs")
-	runner := mk.NewBackgroundRunner(c.term, ".", "./build/app.out")
+	c.term.Section(c.target)
+	runner := mk.NewBackgroundRunner(c.term, ".", "./build/"+c.target+".out")
 	cmd, err := runner.RunBackground(ctx)
 	if err != nil {
-		c.term.Error("Failed to run app", err)
+		c.term.Error("Failed to run "+c.target, err)
 		return subcommands.ExitFailure
 	}
 	c.addBackgroundCmd(cmd)
@@ -331,7 +354,7 @@ func (c *RunCmd) execute(ctx context.Context) subcommands.ExitStatus {
 	if err != nil {
 		// Ignore "no child processes" error which happens when process was already killed
 		if err.Error() != "wait: no child processes" {
-			c.term.Error("App exited with error", err)
+			c.term.Error("Exited with error", err)
 			return subcommands.ExitFailure
 		}
 	}

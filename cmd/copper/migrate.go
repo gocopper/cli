@@ -51,7 +51,7 @@ func (c *MigrateCmd) Execute(ctx context.Context, f *flag.FlagSet, _ ...interfac
 		return subcommands.ExitFailure
 	}
 
-	err := mk.NewBuilder(".", true).Build(ctx)
+	_, err := mk.NewBuilder(".", []string{"migrate"}).Build(ctx)
 	if err != nil {
 		c.term.TaskFailed(err)
 		return subcommands.ExitFailure
