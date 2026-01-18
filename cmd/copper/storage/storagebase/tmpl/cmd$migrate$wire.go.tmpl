@@ -5,9 +5,22 @@ package main
 import (
 	"github.com/gocopper/copper"
 	"github.com/gocopper/copper/csql"
-	"{{ .GoModule }}/migrations"
 	"github.com/google/wire"
+	_ "github.com/lib/pq"
+	"{{ .GoModule }}/migrations"
+	"{{ .GoModule }}/pkg/app"
 )
+
+func InitApp() (*copper.App, error) {
+	panic(
+		wire.Build(
+			wire.NewSet(
+				copper.WireModule,
+				app.WireModule,
+			),
+		),
+	)
+}
 
 func InitMigrator(*copper.App) (*csql.Migrator, error) {
 	panic(
@@ -16,8 +29,10 @@ func InitMigrator(*copper.App) (*csql.Migrator, error) {
 }
 
 var WireModule = wire.NewSet(
-	copper.WireModule,
 	csql.WireModule,
+	app.WireModule,
 
 	wire.Value(csql.Migrations(migrations.Migrations)),
+
+	wire.FieldsOf(new(*copper.App), "Lifecycle", "Config", "Logger"),
 )

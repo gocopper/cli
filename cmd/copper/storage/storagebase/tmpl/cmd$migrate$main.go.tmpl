@@ -1,18 +1,18 @@
 package main
 
 import (
-	"os"
-
-	"github.com/gocopper/copper"
+	"log"
 )
 
 func main() {
-	var app = copper.New()
+	app, err := InitApp()
+	if err != nil {
+		log.Fatalln("Failed to init app: ", err.Error())
+	}
 
 	migrator, err := InitMigrator(app)
 	if err != nil {
-		app.Logger.Error("Failed to init migrator", err)
-		os.Exit(1)
+		log.Fatalln("Failed to init migrator: ", err.Error())
 	}
 
 	app.Run(migrator)
