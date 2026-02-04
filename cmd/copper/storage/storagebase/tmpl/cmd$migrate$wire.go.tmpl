@@ -6,7 +6,7 @@ import (
 	"github.com/gocopper/copper"
 	"github.com/gocopper/copper/csql"
 	"github.com/google/wire"
-	_ "github.com/lib/pq"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"{{ .GoModule }}/migrations"
 	"{{ .GoModule }}/pkg/app"
 )

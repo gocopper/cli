@@ -9,7 +9,7 @@ func Apply(wd string) error {
 		csqlBaseConfig = `
 
 [csql]
-dialect="postgres"
+dialect="pgx"
 `
 		csqlDevConfig = `
 
@@ -24,8 +24,8 @@ dsn = "postgresql://postgres:dev@127.0.0.1/postgres?sslmode=disable"
 		CloseAndOpen("./config/dev.toml").
 		Apply(codemod.AppendText(csqlDevConfig)).
 		CloseAndOpen("./cmd/app/wire.go").
-		Apply(codemod.AddGoImports([]string{"_ \"github.com/lib/pq\""})).
+		Apply(codemod.AddGoImports([]string{"_ \"github.com/jackc/pgx/v5/stdlib\""})).
 		CloseAndOpen("./cmd/migrate/wire.go").
-		Apply(codemod.AddGoImports([]string{"_ \"github.com/lib/pq\""})).
+		Apply(codemod.AddGoImports([]string{"_ \"github.com/jackc/pgx/v5/stdlib\""})).
 		CloseAndDone()
 }
