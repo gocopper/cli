@@ -2,7 +2,7 @@
 release:
 	git tag -a $(version) -m "Release $(version)"
 	git push origin $(version)
-	goreleaser release --rm-dist
+	goreleaser release --clean
 
 
 .PHONY: screenshots

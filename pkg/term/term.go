@@ -27,9 +27,28 @@ type Terminal struct {
 }
 
 func NewTerminal() *Terminal {
+	// The default pterm theme prints spinner text in bright white, which is
+	// invisible on light terminal backgrounds. Use the terminal's default
+	// foreground color so output is readable on any theme.
+	pterm.ThemeDefault.SpinnerTextStyle = pterm.Style{pterm.FgDefault}
+	pterm.DefaultSpinner.MessageStyle = &pterm.Style{pterm.FgDefault}
+
+	if os.Getenv("NO_COLOR") != "" || !isTerminal(os.Stdout) {
+		pterm.DisableStyling()
+	}
+
 	return &Terminal{
 		lines: make([]*TerminalLine, 0),
 	}
+}
+
+func isTerminal(f *os.File) bool {
+	info, err := f.Stat()
+	if err != nil {
+		return false
+	}
+
+	return info.Mode()&os.ModeCharDevice != 0
 }
 
 func (t *Terminal) Error(msg string, err error) {

@@ -2,13 +2,12 @@ package main
 
 import (
 	"log"
+
+	"github.com/gocopper/copper"
 )
 
 func main() {
-	app, err := InitApp()
-	if err != nil {
-		log.Fatalln("Failed to init app: ", err.Error())
-	}
+	var app = copper.New()
 
 	migrator, err := InitMigrator(app)
 	if err != nil {

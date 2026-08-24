@@ -30,7 +30,7 @@ func (c *MigrateCmd) Synopsis() string {
 }
 
 func (c *MigrateCmd) Usage() string {
-	return `copper migrate
+	return `copper migrate [-direction=up|down]
 `
 }
 
