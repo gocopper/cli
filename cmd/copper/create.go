@@ -17,6 +17,7 @@ import (
 	"github.com/gocopper/cli/cmd/copper/web/react"
 	"github.com/gocopper/cli/cmd/copper/web/webbase"
 	"github.com/gocopper/cli/pkg/mk"
+	"github.com/gocopper/cli/pkg/pkgmgr"
 	"github.com/gocopper/cli/pkg/term"
 	"github.com/gocopper/copper/cerrors"
 	"github.com/google/subcommands"
@@ -57,6 +58,11 @@ func (c *CreateCmd) Execute(ctx context.Context, f *flag.FlagSet, _ ...interface
 	if f.NArg() == 0 {
 		c.term.Text(c.Usage())
 		return subcommands.ExitUsageError
+	}
+
+	if c.frontend == "inertia:react" && !pkgmgr.IsAvailable("bun") && !pkgmgr.IsAvailable("npm") {
+		c.term.Error("Install npm or bun to create the frontend, or use copper create -frontend=none "+f.Arg(0)+" to skip it.", nil)
+		return subcommands.ExitFailure
 	}
 
 	var (

@@ -38,7 +38,7 @@ dev_mode=true
 				"eslint",
 				"eslint-plugin-react-hooks",
 				"eslint-plugin-react-refresh",
-				"typescript",
+				"typescript@6.0.3", // Supported by @typescript-eslint.
 				"vite",
 			),
 			codemod.RenameFile("public/styles.css", "src/styles.css"),

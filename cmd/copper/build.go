@@ -3,7 +3,10 @@ package main
 import (
 	"context"
 	"flag"
+	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 
 	"github.com/gocopper/cli/pkg/mk"
 	"github.com/gocopper/cli/pkg/term"
@@ -43,6 +46,10 @@ func (c *BuildCmd) SetFlags(f *flag.FlagSet) {
 }
 
 func (c *BuildCmd) Execute(ctx context.Context, f *flag.FlagSet, _ ...interface{}) subcommands.ExitStatus {
+	// Child programs have their own process groups, so cancel them on a signal.
+	ctx, cancel := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+
 	c.term.InProgressTask("Build Project")
 
 	var only []string
