@@ -2,13 +2,11 @@ package mk
 
 import (
 	"context"
-	"errors"
-	"github.com/gocopper/cli/pkg/term"
+	"io"
 	"os"
 	"os/exec"
-	"syscall"
-	"time"
 
+	"github.com/gocopper/cli/pkg/term"
 	"github.com/gocopper/copper/cerrors"
 )
 
@@ -35,6 +33,7 @@ type Runner struct {
 	Binary     string
 	Args       []string
 	Background bool
+	Output     io.Writer
 	Term       *term.Terminal
 }
 
@@ -44,6 +43,7 @@ func (r *Runner) RunBackground(ctx context.Context) (*exec.Cmd, error) {
 	}
 
 	cmd := exec.CommandContext(ctx, r.Binary, r.Args...)
+	configureProcess(cmd)
 	cmd.Dir = r.WorkingDir
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -52,20 +52,12 @@ func (r *Runner) RunBackground(ctx context.Context) (*exec.Cmd, error) {
 		return nil, cerrors.New(err, "failed to start background command", nil)
 	}
 
-	outputCtx, outputCancel := context.WithTimeout(ctx, 3*time.Second)
-
-	go func() {
-		defer outputCancel()
-		cmd.Wait()
-	}()
-
-	<-outputCtx.Done()
-	if errors.Is(outputCtx.Err(), context.DeadlineExceeded) {
-		cmd.Stdout = nil
-		cmd.Stderr = nil
-	}
-
 	return cmd, nil
+}
+
+// Stop terminates the whole command tree. The caller still owns Wait.
+func Stop(cmd *exec.Cmd) {
+	stopProcess(cmd)
 }
 
 func (r *Runner) Run(ctx context.Context) error {
@@ -73,25 +65,18 @@ func (r *Runner) Run(ctx context.Context) error {
 		return cerrors.New(nil, "use RunBackground() for background processes", nil)
 	}
 
-	const SignalKilled = 9
-
 	cmd := exec.CommandContext(ctx, r.Binary, r.Args...)
+	configureProcess(cmd)
 	cmd.Dir = r.WorkingDir
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 
-	err := cmd.Run()
-	if err != nil {
-		var exitErr *exec.ExitError
-		if ok := errors.As(err, &exitErr); !ok {
-			return cerrors.New(err, "cmd did not exit cleanly", nil)
-		}
-
-		status := exitErr.Sys().(syscall.WaitStatus)
-		if status.Signaled() && status.Signal() != SignalKilled {
-			return cerrors.New(err, "cmd did not exit cleanly", nil)
-		}
+	if r.Output != nil {
+		cmd.Stdout = r.Output
+		cmd.Stderr = r.Output
 	}
-
+	if err := cmd.Run(); err != nil {
+		return cerrors.New(err, "failed to run "+r.Binary, nil)
+	}
 	return nil
 }

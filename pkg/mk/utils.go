@@ -70,6 +70,7 @@ func projectHasWeb(projectPath string) bool {
 func goModTidy(ctx context.Context, workingDir string) error {
 	cmd := exec.CommandContext(ctx, "go", "mod", "tidy")
 
+	configureProcess(cmd)
 	cmd.Dir = workingDir
 
 	output, err := cmd.CombinedOutput()
@@ -117,6 +118,7 @@ func goBuild(ctx context.Context, workDir, main string) error {
 		cmd = exec.CommandContext(ctx, "go", "build", "-o", out, main)
 	)
 
+	configureProcess(cmd)
 	cmd.Dir = workDir
 
 	output, err := cmd.CombinedOutput()
