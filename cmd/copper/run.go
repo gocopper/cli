@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -42,14 +43,35 @@ func (c *RunCmd) Synopsis() string {
 }
 
 func (c *RunCmd) Usage() string {
-	return `copper run [target] [-migrate] [-web] [-watch]
+	// Only mention what the app in the current directory has, like SetFlags.
+	var (
+		hasMigrate = mk.ProjectHasMigrate(".")
+		hasWeb     = mk.ProjectHasWeb(".")
+
+		flags, runs, jobs, noWeb string
+		defaults                 []string
+	)
+	if hasMigrate {
+		flags += " [-migrate]"
+		defaults = append(defaults, "migrations")
+	}
+	if hasWeb {
+		flags += " [-web]"
+		defaults = append(defaults, "web")
+		jobs = " (no web by default)"
+		noWeb = "  copper run app -web=false  # runs app without web frontend\n"
+	}
+	if len(defaults) > 0 {
+		runs = " with " + strings.Join(defaults, " and ")
+	}
+
+	return `copper run [target]` + flags + ` [-watch]
 
 Runs the specified target (defaults to "app").
 Examples:
-  copper run              # runs app with migrations and web
-  copper run jobs         # runs jobs target (no web by default)
-  copper run app -web=false  # runs app without web frontend
-`
+  copper run              # runs app` + runs + `
+  copper run jobs         # runs jobs target` + jobs + `
+` + noWeb
 }
 
 func (c *RunCmd) SetFlags(f *flag.FlagSet) {
