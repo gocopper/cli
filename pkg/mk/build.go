@@ -3,8 +3,11 @@ package mk
 import (
 	"context"
 	_ "embed"
+	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
+	"strings"
 
 	"github.com/gocopper/cli/pkg/codemod"
 	"github.com/gocopper/copper/cerrors"
@@ -28,12 +31,29 @@ type Builder struct {
 
 func (b *Builder) Build(ctx context.Context) ([]string, error) {
 	if projectHasWeb(b.WorkingDir) {
-		err := copy.Copy(path.Join(b.WorkingDir, "web", "public"), path.Join(b.WorkingDir, "web", "build", "static"))
-		if err != nil {
+		public := path.Join(b.WorkingDir, "web/public")
+		static := path.Join(b.WorkingDir, "web/build/static")
+		if _, err := os.Lstat(public); os.IsNotExist(err) {
+			if err := os.MkdirAll(static, 0755); err != nil {
+				return nil, cerrors.New(err, "failed to create web/build/static", nil)
+			}
+		} else if err != nil {
+			return nil, cerrors.New(err, "failed to inspect web/public", nil)
+		} else if err := copy.Copy(public, static); err != nil {
 			return nil, cerrors.New(err, "failed to copy web static assets", nil)
 		}
 
-		err = os.WriteFile(path.Join(b.WorkingDir, "web/build/embed.go"), []byte(embedGo), 0644)
+		// The frontend may have built assets here independently of web/public.
+		hasFiles, err := hasStaticFiles(static)
+		if err != nil {
+			return nil, cerrors.New(err, "failed to inspect web/build/static", nil)
+		}
+		src := embedGo
+		if !hasFiles {
+			// Keep StaticDir as an empty embed.FS for existing apps.
+			src = strings.Replace(src, "//go:embed static", "", 1)
+		}
+		err = os.WriteFile(path.Join(b.WorkingDir, "web/build/embed.go"), []byte(src), 0644)
 		if err != nil {
 			return nil, cerrors.New(err, "failed to write web/build/embed.go", nil)
 		}
@@ -97,4 +117,26 @@ func filterTargets(all, only []string) []string {
 		}
 	}
 	return filtered
+}
+
+// Like go:embed static, ignore files and directories starting with . or _.
+func hasStaticFiles(root string) (bool, error) {
+	found := false
+	err := filepath.WalkDir(root, func(_ string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if strings.HasPrefix(entry.Name(), ".") || strings.HasPrefix(entry.Name(), "_") {
+			if entry.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if entry.Type().IsRegular() {
+			found = true
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return found, err
 }
