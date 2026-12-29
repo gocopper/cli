@@ -102,6 +102,15 @@ func (t *Terminal) InProgressTask(description string) {
 	})
 }
 
+// StopSpinner lets a child process print output before the task finishes.
+func (t *Terminal) StopSpinner() {
+	for _, task := range t.lines {
+		if task.Type == TerminalLineTypeTask && !task.Completed {
+			task.spinner.Stop()
+		}
+	}
+}
+
 func (t *Terminal) TaskSucceeded() {
 	for i := len(t.lines) - 1; i >= 0; i-- {
 		task := t.lines[i]

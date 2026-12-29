@@ -67,11 +67,13 @@ func (c *MigrateCmd) Execute(ctx context.Context, f *flag.FlagSet, _ ...interfac
 		return subcommands.ExitFailure
 	}
 
-	c.term.TaskSucceeded()
+	c.term.StopSpinner()
 
 	if err := runMigrations(ctx, c.term, "csql.migrations.direction=\""+c.direction+"\""); err != nil {
 		return subcommands.ExitFailure
 	}
+	c.term.TaskSucceeded()
+	c.term.LineBreak()
 	return subcommands.ExitSuccess
 }
 
