@@ -22,6 +22,8 @@ merge_method: squash
 - `pkg/mk`: builds an app (`go mod tidy`, wire, `go build`) and runs its programs.
 - `pkg/pkgmgr`: picks bun or npm. `pkg/term`: terminal output. `pkg/notifier`: Mac notifications.
 - `scripts/genscreenshots`: creates and runs an app per frontend and screenshots it.
+- `scripts/seen-build.sh`: reads which commit GitHub's `main` or the published version holds, for
+  the factory's Releases. It publishes nothing.
 
 ## Build and run
 
