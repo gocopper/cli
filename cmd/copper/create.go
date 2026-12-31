@@ -2,10 +2,11 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"path"
+	"slices"
+	"strings"
 
 	"github.com/gocopper/cli/cmd/copper/app/appbase"
 	"github.com/gocopper/cli/cmd/copper/storage/mysql"
@@ -70,9 +71,33 @@ func (c *CreateCmd) Execute(ctx context.Context, f *flag.FlagSet, _ ...interface
 		wd     = path.Join(".", path.Base(module))
 	)
 
+	// Check everything before the first write, so a refused create changes nothing
+	if !slices.Contains([]string{"inertia:react", "none"}, c.frontend) {
+		c.term.Error("Unknown frontend "+c.frontend+". Use -frontend=inertia:react or -frontend=none.", nil)
+		return subcommands.ExitUsageError
+	}
+
+	if !slices.Contains([]string{"sqlite3", "postgres", "mysql", "none"}, c.storage) {
+		c.term.Error("Unknown storage "+c.storage+". Use -storage=sqlite3, postgres, mysql or none.", nil)
+		return subcommands.ExitUsageError
+	}
+
+	existing, err := existingFiles(wd, c.frontend, c.storage)
+	if err != nil {
+		c.term.Error("Could not check ./"+wd+", so nothing was created", err)
+		return subcommands.ExitFailure
+	}
+
+	if len(existing) > 0 {
+		c.term.Error(fmt.Sprintf("./%s already has files that copper create would write over, such as %s. "+
+			"No files were changed. Pick another name, or remove the ./%s folder first.",
+			wd, strings.Join(existing[:min(len(existing), 3)], ", "), wd), nil)
+		return subcommands.ExitFailure
+	}
+
 	c.term.InProgressTask(fmt.Sprintf("Create %s with frontend=%s, storage=%s", module, c.frontend, c.storage))
 
-	err := appbase.Apply(wd, module)
+	err = appbase.Apply(wd, module)
 	if err != nil {
 		c.term.TaskFailed(cerrors.New(err, "failed to apply server code mod", nil))
 		return subcommands.ExitFailure
@@ -103,9 +128,6 @@ func (c *CreateCmd) Execute(ctx context.Context, f *flag.FlagSet, _ ...interface
 			c.term.TaskFailed(cerrors.New(err, "failed to apply inertia (react) code mod", nil))
 			return subcommands.ExitFailure
 		}
-	default:
-		c.term.TaskFailed(errors.New("unknown frontend stack"))
-		return subcommands.ExitUsageError
 	}
 
 	if c.storage != "none" {
@@ -134,9 +156,6 @@ func (c *CreateCmd) Execute(ctx context.Context, f *flag.FlagSet, _ ...interface
 				c.term.TaskFailed(cerrors.New(err, "failed to apply mysql code mod", nil))
 				return subcommands.ExitFailure
 			}
-		default:
-			c.term.TaskFailed(errors.New("unknown storage stack"))
-			return subcommands.ExitUsageError
 		}
 	}
 

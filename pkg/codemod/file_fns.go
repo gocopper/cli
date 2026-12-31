@@ -90,6 +90,12 @@ func AppendText(text string) FileFn {
 
 func AddProviderToWireSet(provider string) FileFn {
 	return func(contents string, data map[string]string) (string, error) {
+		// Adding a provider twice stops wire from building the app
+		listed := regexp.MustCompile(`(?m)^\s*` + regexp.QuoteMeta(provider) + `\s*,`)
+		if listed.MatchString(contents) {
+			return contents, nil
+		}
+
 		return ReplaceRegex("wire\\.NewSet\\(", "wire.NewSet(\n"+provider+",\n")(contents, data)
 	}
 }

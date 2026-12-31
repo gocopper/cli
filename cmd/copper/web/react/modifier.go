@@ -10,6 +10,22 @@ import (
 //go:embed tmpl/*
 var templatesFS embed.FS
 
+// Files lists the files Apply writes: its templates, the stylesheet it moves and the
+// lock files of the package managers.
+func Files() ([]string, error) {
+	files, err := codemod.TemplateFilePaths(templatesFS, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return append(files,
+		"web/src/styles.css",
+		"web/package-lock.json",
+		"web/bun.lock",
+		"web/bun.lockb",
+	), nil
+}
+
 func Apply(wd string) error {
 	var (
 		viteJSConfig = `

@@ -10,6 +10,11 @@ import (
 //go:embed tmpl/*
 var templatesFS embed.FS
 
+// Files lists the files Apply writes.
+func Files() ([]string, error) {
+	return codemod.TemplateFilePaths(templatesFS, nil)
+}
+
 func Apply(wd string) error {
 	var (
 		webWireProviders = `
