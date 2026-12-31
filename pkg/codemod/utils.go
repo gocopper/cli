@@ -30,27 +30,11 @@ func createTemplateFiles(templatesFS fs.FS, dest string, params map[string]strin
 	}
 
 	for _, t := range tmpl.Templates() {
-		var fpStr strings.Builder
-
-		filePathTmpl, err := template.New(t.Name()).Parse(t.Name())
+		filePath, err := templateFilePath(t.Name(), params)
 		if err != nil {
-			return nil, cerrors.New(err, "failed to parse file path template", map[string]interface{}{
-				"filePath": t.Name(),
-			})
+			return nil, err
 		}
 
-		err = filePathTmpl.Execute(&fpStr, params)
-		if err != nil {
-			return nil, cerrors.New(err, "failed to execute file path template", map[string]interface{}{
-				"filePath": t.Name(),
-				"params":   params,
-			})
-		}
-
-		filePath := fpStr.String()
-		filePath = strings.ReplaceAll(filePath, "$", "/")
-		filePath = strings.Replace(filePath, ".tmpl", "", 1)
-		filePath = strings.Replace(filePath, "^", ".", 1)
 		filePath = path.Join(dest, filePath)
 
 		err = os.MkdirAll(path.Dir(filePath), 0755)
@@ -72,6 +56,53 @@ func createTemplateFiles(templatesFS fs.FS, dest string, params map[string]strin
 	}
 
 	return created, nil
+}
+
+// TemplateFilePaths lists the files CreateTemplateFiles would write, relative to the app's folder.
+func TemplateFilePaths(templatesFS fs.FS, params map[string]string) ([]string, error) {
+	tmpl, err := template.ParseFS(templatesFS, "tmpl/*.tmpl")
+	if err != nil {
+		return nil, cerrors.New(err, "failed to parse template files", nil)
+	}
+
+	var paths = make([]string, 0, len(tmpl.Templates()))
+
+	for _, t := range tmpl.Templates() {
+		filePath, err := templateFilePath(t.Name(), params)
+		if err != nil {
+			return nil, err
+		}
+
+		paths = append(paths, filePath)
+	}
+
+	return paths, nil
+}
+
+func templateFilePath(name string, params map[string]string) (string, error) {
+	var fpStr strings.Builder
+
+	filePathTmpl, err := template.New(name).Parse(name)
+	if err != nil {
+		return "", cerrors.New(err, "failed to parse file path template", map[string]interface{}{
+			"filePath": name,
+		})
+	}
+
+	err = filePathTmpl.Execute(&fpStr, params)
+	if err != nil {
+		return "", cerrors.New(err, "failed to execute file path template", map[string]interface{}{
+			"filePath": name,
+			"params":   params,
+		})
+	}
+
+	filePath := fpStr.String()
+	filePath = strings.ReplaceAll(filePath, "$", "/")
+	filePath = strings.Replace(filePath, ".tmpl", "", 1)
+	filePath = strings.Replace(filePath, "^", ".", 1)
+
+	return filePath, nil
 }
 
 func createTemplateFile(t *template.Template, dest string, data interface{}, overwrite bool) error {
